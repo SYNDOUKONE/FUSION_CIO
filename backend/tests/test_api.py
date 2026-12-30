@@ -123,3 +123,55 @@ def test_forced_year_keeps_all_establishments(tmp_path: Path):
         assert empty_assist.status_code == 200, empty_assist.text
     finally:
         app.dependency_overrides.clear()
+
+
+def test_analyze_applies_selected_status_and_name(tmp_path: Path):
+    root = Path(os.environ["CIO_TEST_FILES_DIR"])
+    source_path = sorted(path for path in root.rglob("*.xlsx") if not path.name.startswith("TRIMESTRE"))[0]
+    storage = Storage(tmp_path / "data")
+    app.dependency_overrides[get_storage] = lambda: storage
+    client = TestClient(app)
+    try:
+        with source_path.open("rb") as handle:
+            response = client.post(
+                "/api/files/upload",
+                files=[("files", (source_path.name, handle, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))],
+                data={"role": "source"},
+            )
+        assert response.status_code == 200, response.text
+        file_id = response.json()[0]["id"]
+        initial = client.post("/api/files/analyze", json={"file_ids": [file_id]}).json()[0]
+        expected_status = initial["establishment"]["status"]
+        assert expected_status in {"PUBLIC", "PRIVÉ"}
+
+        stored_path = Path(storage.get_file(file_id)["path"])
+        workbook = load_workbook(stored_path)
+        worksheet = workbook["Etab Rendement au général"]
+        worksheet["B7"] = None
+        worksheet["C7"] = None
+        workbook.save(stored_path)
+        workbook.close()
+        original_content = stored_path.read_bytes()
+
+        missing = client.post("/api/files/analyze", json={"file_ids": [file_id]}).json()[0]
+        assert missing["status_required"] is True
+        assert missing["name_required"] is True
+
+        response = client.post(
+            "/api/files/analyze",
+            json={
+                "file_ids": [file_id],
+                "statuses": {file_id: expected_status},
+                "establishment_names": {file_id: "Collège test"},
+            },
+        )
+        assert response.status_code == 200, response.text
+        corrected = response.json()[0]
+        assert corrected["establishment"]["status"] == expected_status
+        assert corrected["establishment"]["name"] == "Collège test"
+        assert corrected["status_required"] is False
+        assert corrected["name_required"] is False
+        assert stored_path.read_bytes() == original_content
+        assert storage.get_file(file_id)["path"] != str(stored_path)
+    finally:
+        app.dependency_overrides.clear()

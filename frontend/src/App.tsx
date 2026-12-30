@@ -71,7 +71,7 @@ export default function App() {
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {page === "dashboard" && <DashboardPage refreshKey={refreshKey} />}
       {page === "import" && <ImportPage files={files} onFilesChanged={() => refresh(true)} onAnalyzed={() => refresh()} />}
-      {page === "analysis" && <AnalysisPage analyses={analyses} fileIds={sourceIds} onAnalyzed={() => refresh()} />}
+      {page === "analysis" && <AnalysisPage analyses={analyses} fileIds={sourceIds} onAnalyzed={() => refresh(true)} />}
       {page === "validation" && <ValidationPage fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} onValidation={setValidation} onFilesChanged={() => refresh(true)} />}
       {page === "fusion" && <FusionPage files={files} fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} trimestre={trimestre} onTrimestreChange={changeTrimestre} onGenerated={generated} />}
       {page === "results" && <ResultsPage fusion={fusion} />}
