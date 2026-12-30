@@ -5,13 +5,30 @@ from fastapi import HTTPException
 from ..models import AnalysisResult, EstablishmentData
 from ..services.excel_reader import ExcelReader
 from ..services.storage import Storage
+from ..services.workbook_detector import is_cio_reference_workbook
+
+
+def reclassify_reference_file(storage: Storage, file: dict) -> bool:
+    if file["role"] != "source" or not is_cio_reference_workbook(file["path"]):
+        return False
+    storage.update_file(file["id"], role="template", status="uploaded", analysis=None)
+    file["role"] = "template"
+    file["status"] = "uploaded"
+    file["analysis"] = None
+    return True
 
 
 def load_establishments(storage: Storage, file_ids: list[str], refresh: bool = False) -> list[EstablishmentData]:
     establishments = []
     for file_id in file_ids:
         file = storage.get_file(file_id)
-        if not file or file["role"] != "source":
+        if not file:
+            raise HTTPException(status_code=404, detail=f"Fichier source introuvable : {file_id}")
+        if reclassify_reference_file(storage, file):
+            continue
+        if file["role"] != "source":
+            if is_cio_reference_workbook(file["path"]):
+                continue
             raise HTTPException(status_code=404, detail=f"Fichier source introuvable : {file_id}")
         if file.get("analysis") and not refresh:
             analysis = file["analysis"]

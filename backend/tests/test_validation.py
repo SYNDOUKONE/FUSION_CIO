@@ -11,6 +11,7 @@ from app.models import Anomaly, EstablishmentData
 from app.services.ai_assistant import AIAssistant
 from app.services.data_validator import can_fuse, validate_establishments
 from app.services.file_corrector import correct_status_in_copy
+from app.services.workbook_detector import is_cio_reference_workbook
 
 
 def test_missing_status_cannot_be_resolved_without_a_correction():
@@ -128,3 +129,21 @@ def test_gemini_status_correction_is_constrained(monkeypatch):
 
     assert result["ai_enabled"] is True
     assert result["assistance"][0]["correction"] == {"field": "status", "value": "PRIVÉ"}
+
+
+def test_cio_reference_workbook_is_detected_by_its_sheets(tmp_path: Path):
+    reference = tmp_path / "reference.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "CIO Rendement gl ts nivx confo"
+    workbook.create_sheet("CIO Moy par discipline Cycle 1")
+    workbook.save(reference)
+    workbook.close()
+
+    source = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "Etab Rendement au général"
+    workbook.save(source)
+    workbook.close()
+
+    assert is_cio_reference_workbook(reference) is True
+    assert is_cio_reference_workbook(source) is False

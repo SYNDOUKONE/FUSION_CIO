@@ -5,6 +5,7 @@ Application web de consolidation des statistiques scolaires des établissements 
 ## Fonctionnalités
 
 - Import multiple de fichiers `.xlsx` par glisser-déposer.
+- Détection automatique des classeurs de fusion CIO : ils sont classés comme **Classeur de référence** et exclus de l’analyse des établissements, même s’ils étaient importés comme source.
 - Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres ; **Réanalyser** recharge les fichiers depuis le disque.
 - Sélection obligatoire **Public/Privé** dans l’écran d’analyse pour chaque fichier, avec champs de correction dans une copie si le statut ou le nom est absent.
 - Détection des doublons, années incompatibles, cellules obligatoires vides, valeurs négatives et incohérences de totaux.
@@ -136,6 +137,7 @@ backend/app/
     discipline_aggregator.py
     excel_generator.py
     file_corrector.py
+    workbook_detector.py
     univer_snapshot.py
     ai_assistant.py
     storage.py
