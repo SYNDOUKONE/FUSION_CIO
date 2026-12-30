@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from app.dependencies import get_storage
 from app.main import app
@@ -43,6 +44,25 @@ def test_forced_year_keeps_all_establishments(tmp_path: Path):
             )
         template_id = response.json()[0]["id"]
         assert client.post("/api/files/analyze", json={"file_ids": file_ids}).status_code == 200
+
+        correction_file = storage.get_file(file_ids[0])
+        correction_path = Path(correction_file["path"])
+        expected_status = correction_file["analysis"]["establishment"]["status"]
+        workbook = load_workbook(correction_path)
+        worksheet = workbook["Etab Rendement au général"]
+        worksheet["C7"] = None
+        workbook.save(correction_path)
+        workbook.close()
+        storage.update_file(file_ids[0], status="uploaded", analysis=None)
+        assert client.post("/api/files/analyze", json={"file_ids": file_ids}).status_code == 200
+        original_content = correction_path.read_bytes()
+        correction_response = client.post(
+            f"/api/files/file/{file_ids[0]}/correct-status",
+            json={"status": expected_status, "confirm": True},
+        )
+        assert correction_response.status_code == 200, correction_response.text
+        assert correction_path.read_bytes() == original_content
+        assert correction_response.json()["analysis"]["establishment"]["status"] == expected_status
 
         validation = client.post(
             "/api/fusion/validate",
@@ -98,5 +118,7 @@ def test_forced_year_keeps_all_establishments(tmp_path: Path):
         assert snapshot["styles"]
         assert snapshot["sheets"]["sheet_0"]["cellData"]
         assert snapshot["sheets"]["sheet_0"]["mergeData"]
+        empty_assist = client.post("/api/validation/assist", json={"anomalies": []})
+        assert empty_assist.status_code == 200, empty_assist.text
     finally:
         app.dependency_overrides.clear()

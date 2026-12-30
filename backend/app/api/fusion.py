@@ -42,11 +42,16 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
             if anomaly.code == "YEAR_MISMATCH":
                 anomaly.resolved = True
     if not can_fuse(anomalies):
+        blocking_anomalies = [item for item in anomalies if item.blocking and not item.resolved]
+        missing_status_names = sorted({item.establishment for item in blocking_anomalies if item.code == "MISSING_STATUS" and item.establishment})
+        message = "Des anomalies bloquantes doivent être validées avant la fusion."
+        if missing_status_names:
+            message += " Statut Public/Privé à corriger pour : " + ", ".join(missing_status_names) + "."
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "Des anomalies bloquantes doivent être validées avant la fusion.",
-                "anomalies": [item.to_dict() for item in anomalies if item.blocking and not item.resolved],
+                "message": message,
+                "anomalies": [item.to_dict() for item in blocking_anomalies],
             },
         )
     trimestre = payload.trimestre or selected[0].trimester or 1

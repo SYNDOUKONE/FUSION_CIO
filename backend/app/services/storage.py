@@ -115,7 +115,7 @@ class Storage:
         return True
 
     def update_file(self, file_id: str, **fields) -> None:
-        allowed = {"status", "analysis"}
+        allowed = {"status", "analysis", "path", "size", "sha256"}
         updates = {key: value for key, value in fields.items() if key in allowed}
         if not updates:
             return

@@ -72,7 +72,7 @@ export default function App() {
       {page === "dashboard" && <DashboardPage refreshKey={refreshKey} />}
       {page === "import" && <ImportPage files={files} onFilesChanged={() => refresh(true)} onAnalyzed={() => refresh()} />}
       {page === "analysis" && <AnalysisPage analyses={analyses} fileIds={sourceIds} onAnalyzed={() => refresh()} />}
-      {page === "validation" && <ValidationPage fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} onValidation={setValidation} />}
+      {page === "validation" && <ValidationPage fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} onValidation={setValidation} onFilesChanged={() => refresh(true)} />}
       {page === "fusion" && <FusionPage files={files} fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} trimestre={trimestre} onTrimestreChange={changeTrimestre} onGenerated={generated} />}
       {page === "results" && <ResultsPage fusion={fusion} />}
       {page === "history" && <HistoryPage onSelect={(result) => { setFusion(result); setPage("results"); }} />}

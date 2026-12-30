@@ -8,6 +8,7 @@ Application web de consolidation des statistiques scolaires des établissements 
 - Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres.
 - Détection des doublons, années incompatibles, cellules obligatoires vides, valeurs négatives et incohérences de totaux.
 - Validation des anomalies avant fusion, avec assistance optionnelle par Gemini et action **Tout cocher**.
+- Correction du statut Public/Privé dans une copie approuvée, manuellement ou avec une proposition Gemini ; les fichiers originaux sont conservés.
 - Agrégation des effectifs et recalcul des pourcentages à partir des effectifs consolidés.
 - Génération d’un classeur Excel basé sur le modèle CIO : 21 feuilles, styles, cellules fusionnées, sous-totaux et formules.
 - Aperçu temporaire du classeur avant la génération définitive, sans l’ajouter à l’historique.
@@ -59,21 +60,23 @@ FastAPI sert alors `frontend/dist` si ce dossier existe.
 ## Configuration Gemini
 
 1. Créer une clé gratuite sur Google AI Studio.
-2. Exporter la variable avant de lancer le backend :
+2. Copier le fichier d’exemple puis renseigner une nouvelle clé dans `.env` :
 
 ```bash
-export GEMINI_API_KEY="votre_cle"
-export GEMINI_MODEL="gemini-2.0-flash"
+cp .env.example .env
+# GEMINI_API_KEY=votre_nouvelle_cle
+# GEMINI_MODEL=gemini-2.0-flash
+# CIO_DATA_DIR=data
 ```
 
-Sans clé, l’assistant utilise les suggestions des règles métier. La clé API ne doit jamais être commitée ni incluse dans le frontend.
+Vous pouvez aussi exporter les variables avant de lancer le backend. Sans clé, l’assistant utilise les suggestions des règles métier et la correction manuelle reste disponible. La clé API ne doit jamais être commitée, incluse dans le frontend ou partagée dans le chat.
 
 ## Utilisation
 
 1. Importer les fichiers des établissements dans **Importation**.
 2. Importer le classeur `TRIMESTRE 1 FUSION CIO YAKRO 2027.xlsx` ou un modèle équivalent dans **Classeur de référence**.
 3. Vérifier les résultats dans **Analyse**.
-4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées.
+4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées. Pour un statut manquant, choisir **Public** ou **Privé** puis **Corriger une copie**, ou utiliser la proposition Gemini après approbation ; relancer ensuite le contrôle.
 5. Forcer l’année scolaire et choisir le trimestre dans **Fusion**. Cliquer sur **Aperçu du classeur** pour contrôler la mise en forme sans enregistrer l’opération dans l’historique, puis lancer la génération définitive. Les valeurs par défaut sont configurables dans **Paramètres** pour les prochaines années.
 6. Consulter les feuilles mises en forme dans **Résultats**, puis télécharger le fichier Excel.
 7. Retrouver les fusions définitives dans **Historique**.
@@ -107,6 +110,7 @@ Le test d’intégration avec les fichiers réels vérifie l’identification de
 - `POST /api/files/upload`
 - `GET /api/files`
 - `POST /api/files/analyze`
+- `POST /api/files/file/{file_id}/correct-status`
 - `GET /api/files/analysis`
 - `POST /api/fusion/validate`
 - `POST /api/validation/assist`
@@ -130,6 +134,7 @@ backend/app/
     performance_aggregator.py
     discipline_aggregator.py
     excel_generator.py
+    file_corrector.py
     univer_snapshot.py
     ai_assistant.py
     storage.py
@@ -143,7 +148,7 @@ frontend/src/
 
 - Seuls les fichiers `.xlsx` sont acceptés dans cette version ; `.xls` nécessite une conversion préalable.
 - Taille maximale de 20 Mo par fichier.
-- Les fichiers sources sont copiés dans le stockage local et jamais modifiés.
+- Les fichiers sources sont copiés dans le stockage local et jamais modifiés ; une correction approuvée produit une nouvelle copie et réanalyse le fichier.
 - Les macros ne sont pas acceptées ni exécutées.
 - Les noms texte sont protégés contre l’injection de formules Excel.
 - Les classeurs sources et le modèle contenant d’autres établissements ne sont pas commités dans ce dépôt public.

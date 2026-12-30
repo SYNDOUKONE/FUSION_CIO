@@ -8,11 +8,13 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from ..dependencies import get_storage
+from ..models import AnalysisResult
 from ..services.excel_reader import ExcelReader
+from ..services.file_corrector import correct_status_in_copy
 from ..services.storage import Storage
 from ..utils.constants import ALLOWED_EXTENSIONS, MAX_FILE_SIZE
 from .common import load_establishments
-from .schemas import FileIdsRequest
+from .schemas import FileIdsRequest, StatusCorrectionRequest
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -63,6 +65,53 @@ def delete_file(file_id: str, storage: Storage = Depends(get_storage)):
     if not storage.delete_file(file_id):
         raise HTTPException(status_code=404, detail="Fichier introuvable.")
     return {"deleted": file_id}
+
+
+@router.post("/file/{file_id}/correct-status")
+def correct_file_status(
+    file_id: str,
+    payload: StatusCorrectionRequest,
+    storage: Storage = Depends(get_storage),
+):
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Approbation requise pour modifier une copie du fichier.")
+    file = storage.get_file(file_id)
+    if not file or file["role"] != "source":
+        raise HTTPException(status_code=404, detail="Fichier source introuvable.")
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", Path(file["filename"]).name)
+    output_path = storage.upload_dir / f"{uuid4().hex}_corrected_{safe_name}"
+    try:
+        correction = correct_status_in_copy(file["path"], output_path, payload.status)
+        establishment = ExcelReader(output_path, file_id, file["filename"]).read()
+        result = AnalysisResult(
+            file_id=file_id,
+            filename=file["filename"],
+            establishment=establishment,
+            detected={
+                "school_year": establishment.school_year,
+                "trimester": establishment.trimester,
+                "levels": len(establishment.levels),
+                "disciplines": len(establishment.disciplines),
+                "sheet_names": establishment.sheet_names,
+            },
+        )
+        storage.update_file(
+            file_id,
+            path=str(output_path),
+            size=output_path.stat().st_size,
+            sha256=hashlib.sha256(output_path.read_bytes()).hexdigest(),
+            status="analyzed",
+            analysis=result.to_dict(),
+        )
+    except Exception as exc:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"Impossible de corriger le fichier : {exc}") from exc
+    return {
+        "file": storage.get_file(file_id),
+        "analysis": result.to_dict(),
+        "correction": correction,
+        "original_preserved": True,
+    }
 
 
 @router.post("/analyze")

@@ -48,6 +48,9 @@ export const api = {
   async assist(anomalies: ValidationResult["anomalies"]): Promise<any> {
     return request("/api/validation/assist", jsonOptions("POST", { anomalies }));
   },
+  async correctStatus(fileId: string, status: "PUBLIC" | "PRIVÉ"): Promise<any> {
+    return request(`/api/files/file/${fileId}/correct-status`, jsonOptions("POST", { status, confirm: true }));
+  },
   async generate(payload: {
     file_ids: string[];
     template_file_id?: string;

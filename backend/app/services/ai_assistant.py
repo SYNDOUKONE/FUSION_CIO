@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from ..models import Anomaly
+from ..utils.normalization import normalize_status
 
 
 class AIAssistant:
@@ -42,6 +43,7 @@ class AIAssistant:
                 "level": anomaly.level,
                 "discipline": anomaly.discipline,
                 "message": anomaly.message,
+                "suggestion": anomaly.suggestion,
             }
             for anomaly in selected
         ]
@@ -49,8 +51,12 @@ class AIAssistant:
             "Tu es un assistant des statistiques scolaires ivoiriennes. "
             "Explique chaque anomalie et propose une action corrective précise, sans inventer de valeurs. "
             "Réponds uniquement avec un tableau JSON de cette forme : "
-            '[{"anomaly_id":"...","explanation":"...","recommended_action":"..."}]. '
-            "Ne renvoie aucune donnée chiffrée nouvelle.\n" + json.dumps(payload, ensure_ascii=False)
+            '[{"anomaly_id":"...","explanation":"...","recommended_action":"...","correction":null}]. '
+            "La propriété correction est autorisée uniquement pour MISSING_STATUS et seulement si le statut "
+            "est explicitement déductible du nom de l’établissement : "
+            '{"field":"status","value":"PUBLIC"} ou {"field":"status","value":"PRIVÉ"}. '
+            "Sinon utilise null. Ne propose jamais de modifier un effectif ou une note.\n"
+            + json.dumps(payload, ensure_ascii=False)
         )
         try:
             async with httpx.AsyncClient(timeout=30) as client:
@@ -73,11 +79,18 @@ class AIAssistant:
                 assistance = []
                 for anomaly in selected:
                     item = by_id.get(anomaly.id, {})
+                    correction = None
+                    raw_correction = item.get("correction")
+                    if anomaly.code == "MISSING_STATUS" and isinstance(raw_correction, dict):
+                        value = normalize_status(raw_correction.get("value"))
+                        if raw_correction.get("field") == "status" and value in {"PUBLIC", "PRIVÉ"}:
+                            correction = {"field": "status", "value": value}
                     assistance.append(
                         {
                             "anomaly_id": anomaly.id,
                             "explanation": item.get("explanation") or anomaly.message,
                             "recommended_action": item.get("recommended_action") or anomaly.suggestion,
+                            "correction": correction,
                             "source": "gemini",
                         }
                     )

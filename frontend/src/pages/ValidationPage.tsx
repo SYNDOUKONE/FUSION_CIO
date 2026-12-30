@@ -9,18 +9,22 @@ export default function ValidationPage({
   targetYear,
   onTargetYearChange,
   onValidation,
+  onFilesChanged,
 }: {
   fileIds: string[];
   validation: ValidationResult | null;
   targetYear: string;
   onTargetYearChange: (year: string) => void;
   onValidation: (result: ValidationResult) => void;
+  onFilesChanged: () => void;
 }) {
   const [resolutions, setResolutions] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [assistance, setAssistance] = useState<any[]>([]);
   const [aiMessage, setAiMessage] = useState("");
   const [error, setError] = useState("");
+  const [statusChoices, setStatusChoices] = useState<Record<string, "PUBLIC" | "PRIVÉ" | "">>({});
+  const [correctionMessage, setCorrectionMessage] = useState("");
 
   useEffect(() => {
     setResolutions(Object.fromEntries((validation?.anomalies || []).filter((item) => item.resolved).map((item) => [item.id, true])));
@@ -40,15 +44,35 @@ export default function ValidationPage({
 
   async function assist() {
     if (!validation) return;
+    const selected = validation.anomalies.filter((item) => !item.resolved).slice(0, 10);
+    if (!selected.length) {
+      setError("Aucune anomalie non validée à soumettre à Gemini.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      const selected = validation.anomalies.filter((item) => !item.resolved).slice(0, 10);
       const result = await api.assist(selected);
       setAssistance(result.assistance || []);
       setAiMessage(result.message || (result.ai_enabled ? "Assistant Gemini connecté." : "Assistance par règles métier active."));
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : "Assistant indisponible.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function correctStatus(fileId: string, status: "PUBLIC" | "PRIVÉ") {
+    setLoading(true);
+    setError("");
+    setCorrectionMessage("");
+    try {
+      await api.correctStatus(fileId, status);
+      setCorrectionMessage(`Statut ${status === "PUBLIC" ? "Public" : "Privé"} appliqué à une copie. L’original est conservé ; lancez à nouveau le contrôle.`);
+      setAssistance([]);
+      onFilesChanged();
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : "Échec de la correction.");
     } finally {
       setLoading(false);
     }
@@ -64,7 +88,7 @@ export default function ValidationPage({
           <p className="text-sm text-slate-500">La fusion est bloquée tant qu’une anomalie bloquante n’est pas validée.</p>
         </div>
         <div className="flex gap-2">
-          <button className="cio-button-secondary" onClick={assist} disabled={loading || !anomalies.length}><Bot size={17} /> Aide Gemini</button>
+          <button className="cio-button-secondary" onClick={assist} disabled={loading || !anomalies.some((item) => !item.resolved)}><Bot size={17} /> Aide Gemini</button>
           <button className="cio-button-secondary" onClick={() => setResolutions(Object.fromEntries(anomalies.map((item) => [item.id, true])))} disabled={!anomalies.length}><CheckCheck size={17} /> Tout cocher</button>
           <button className="cio-button-primary" onClick={validate} disabled={loading || !fileIds.length}><ShieldCheck size={17} /> {loading ? "Contrôle…" : "Contrôler les données"}</button>
         </div>
@@ -79,6 +103,7 @@ export default function ValidationPage({
         <p className="max-w-md text-xs text-slate-500">Cette année est appliquée à tous les fichiers importés. L’incohérence d’année est validée explicitement, sans modifier les fichiers sources.</p>
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {correctionMessage && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-cio-green">{correctionMessage}</p>}
       {validation && (
         <div className="grid gap-4 sm:grid-cols-4">
           {[
@@ -97,8 +122,56 @@ export default function ValidationPage({
               <div className="text-xs font-bold uppercase tracking-wide text-cio-blue">Assistant</div>
               <p className="mt-2 text-sm text-slate-700">{item.explanation}</p>
               <p className="mt-2 text-sm font-semibold text-cio-green">{item.recommended_action}</p>
+              {item.correction?.field === "status" && item.correction.value && (
+                <button
+                  className="cio-button-secondary mt-3"
+                  disabled={loading}
+                  onClick={() => {
+                    const anomaly = anomalies.find((candidate) => candidate.id === item.anomaly_id);
+                    if (anomaly?.file_id) correctStatus(anomaly.file_id, item.correction.value);
+                  }}
+                >
+                  Appliquer Gemini à une copie
+                </button>
+              )}
             </div>
           ))}
+        </div>
+      )}
+      {anomalies.some((item) => item.code === "MISSING_STATUS") && (
+        <div className="cio-card space-y-3 p-4">
+          <div>
+            <h3 className="text-sm font-bold text-cio-dark">Correction du statut Public/Privé</h3>
+            <p className="mt-1 text-xs text-slate-500">La correction est appliquée à une copie ; le fichier original reste intact.</p>
+          </div>
+          {anomalies.filter((item) => item.code === "MISSING_STATUS").map((anomaly) => {
+            const choice = statusChoices[anomaly.file_id] || "";
+            return (
+              <div key={anomaly.id} className="rounded-xl border border-slate-200 p-3">
+                <p className="text-sm font-semibold text-slate-700">{anomaly.establishment || anomaly.file_id}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <select
+                    className="cio-input max-w-52"
+                    value={choice}
+                    onChange={(event) => setStatusChoices((current) => ({ ...current, [anomaly.file_id]: event.target.value as "PUBLIC" | "PRIVÉ" | "" }))}
+                  >
+                    <option value="">Choisir le statut</option>
+                    <option value="PUBLIC">Public</option>
+                    <option value="PRIVÉ">Privé</option>
+                  </select>
+                  <button
+                    className="cio-button-secondary"
+                    disabled={loading || !choice}
+                    onClick={() => {
+                      if (choice) correctStatus(anomaly.file_id, choice);
+                    }}
+                  >
+                    Corriger une copie
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
       <div className="cio-card divide-y divide-slate-100">

@@ -4,7 +4,7 @@ from hashlib import sha1
 
 from ..models import Anomaly, EstablishmentData
 from ..utils.constants import DETAIL_LEVELS
-from ..utils.normalization import add_present, normalize_text
+from ..utils.normalization import add_present, normalize_status, normalize_text
 
 
 def _id(*parts: str) -> str:
@@ -89,13 +89,18 @@ def validate_establishments(
                 )
             )
 
+    missing_status_files = {
+        establishment.file_id
+        for establishment in establishments
+        if normalize_status(establishment.status) not in {"PUBLIC", "PRIVÉ"}
+    }
     for establishment in establishments:
-        if not establishment.status:
+        if establishment.file_id in missing_status_files:
             anomalies.append(
                 _anomaly(
                     "MISSING_STATUS",
-                    "Statut Public/Privé non détecté.",
-                    "Renseignez le statut de l’établissement avant la fusion.",
+                    "Statut Public/Privé non détecté ou invalide.",
+                    "Corrigez le statut dans une copie du fichier avant la fusion ; le simple cochage ne suffit pas.",
                     establishment=establishment,
                     blocking=True,
                     severity="error",
@@ -238,7 +243,9 @@ def validate_establishments(
                     )
 
     for anomaly in anomalies:
-        if resolutions.get(anomaly.id):
+        if anomaly.code == "MISSING_STATUS" and anomaly.file_id in missing_status_files:
+            anomaly.resolved = False
+        elif resolutions.get(anomaly.id):
             anomaly.resolved = True
     return anomalies
 

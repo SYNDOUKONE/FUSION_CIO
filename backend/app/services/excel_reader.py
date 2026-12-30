@@ -171,7 +171,9 @@ class ExcelReader:
                 current_drena = drena
             if establishment:
                 current_establishment = establishment
-            if status:
+            if status in {"PUBLIC", "PRIVÉ"}:
+                current_status = status
+            elif not current_status:
                 current_status = status
             if not level:
                 continue
@@ -181,7 +183,9 @@ class ExcelReader:
                 result.drena = drena
             if not result.name and establishment:
                 result.name = establishment
-            if not result.status and status:
+            if status in {"PUBLIC", "PRIVÉ"} and (
+                not result.status or normalize_status(result.status) not in {"PUBLIC", "PRIVÉ"}
+            ):
                 result.status = status
             values: dict[str, float | int | None] = {}
             for field, column_letter in mapping.items():
