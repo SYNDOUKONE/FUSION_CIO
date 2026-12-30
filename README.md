@@ -59,6 +59,10 @@ uvicorn app.main:app --app-dir backend --port 8000
 
 FastAPI sert alors `frontend/dist` si ce dossier existe.
 
+## Installateur Windows
+
+Un installateur complet peut être construit sous Windows avec Python 3.12, Node.js et Inno Setup 6. Il embarque Python, les dépendances backend et le frontend, sans exiger Python sur les machines d’utilisation. Consultez [windows/README.md](windows/README.md) pour les commandes de construction et le test du runtime.
+
 ## Configuration Gemini
 
 1. Créer une clé gratuite sur Google AI Studio.
