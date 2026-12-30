@@ -1,5 +1,153 @@
 # CIO FUSION – YAMOUSSOUKRO
 
-Application web de consolidation des statistiques scolaires des établissements secondaires.
+Application web de consolidation des statistiques scolaires des établissements secondaires de la DRENA de Yamoussoukro.
 
-Le développement de l’application est en cours.
+## Fonctionnalités
+
+- Import multiple de fichiers `.xlsx` par glisser-déposer.
+- Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres.
+- Détection des doublons, années incompatibles, cellules obligatoires vides, valeurs négatives et incohérences de totaux.
+- Validation des anomalies avant fusion, avec assistance optionnelle par Gemini.
+- Agrégation des effectifs et recalcul des pourcentages à partir des effectifs consolidés.
+- Génération d’un classeur Excel basé sur le modèle CIO : 21 feuilles, styles, cellules fusionnées, sous-totaux et formules.
+- Visualiseur tableur dans le navigateur avec HyperFormula, recherche, zoom et onglets de feuilles.
+- Téléchargement du classeur fusionné et historique des opérations.
+- Tableau de bord avec graphiques basés sur les données réellement importées.
+
+## Technologies
+
+- Backend : Python, FastAPI, OpenPyXL, Pandas, SQLite.
+- Frontend : React, TypeScript, Vite, Tailwind CSS, Lucide, Recharts, React Spreadsheet et HyperFormula.
+- Assistant : API Gemini via `GEMINI_API_KEY`, avec repli sur les règles métier.
+
+## Installation rapide
+
+### Backend
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements.txt
+export CIO_DATA_DIR="$PWD/data"
+uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+### Frontend
+
+Dans un second terminal :
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Ouvrir `http://localhost:5173`. Vite proxyifie les appels `/api` vers le backend sur le port 8000.
+
+### Build de production
+
+```bash
+cd frontend
+npm run build
+cd ..
+uvicorn app.main:app --app-dir backend --port 8000
+```
+
+FastAPI sert alors `frontend/dist` si ce dossier existe.
+
+## Configuration Gemini
+
+1. Créer une clé gratuite sur Google AI Studio.
+2. Exporter la variable avant de lancer le backend :
+
+```bash
+export GEMINI_API_KEY="votre_cle"
+export GEMINI_MODEL="gemini-2.0-flash"
+```
+
+Sans clé, l’assistant utilise les suggestions des règles métier. La clé API ne doit jamais être commitée ni incluse dans le frontend.
+
+## Utilisation
+
+1. Importer les fichiers des établissements dans **Importation**.
+2. Importer le classeur `TRIMESTRE 1 FUSION CIO YAKRO 2027.xlsx` ou un modèle équivalent dans **Classeur de référence**.
+3. Vérifier les résultats dans **Analyse**.
+4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées.
+5. Choisir l’année scolaire cible et le trimestre dans **Fusion**, puis générer le classeur.
+6. Consulter les feuilles dans **Résultats** et télécharger le fichier Excel.
+7. Retrouver les opérations dans **Historique**.
+
+Les fichiers d’une autre année que la cible sont exclus après validation. Les données manquantes restent vides et ne sont jamais remplacées silencieusement par zéro.
+
+## Tests
+
+Tests unitaires :
+
+```bash
+PYTHONPATH=backend .venv/bin/pytest -q backend/tests/test_engine.py
+```
+
+Tests avec les classeurs réels, sans les committer :
+
+```bash
+CIO_TEST_FILES_DIR=/chemin/vers/les/fichiers PYTHONPATH=backend .venv/bin/pytest -q backend/tests
+```
+
+Build frontend :
+
+```bash
+cd frontend && npm run build
+```
+
+Le test d’intégration avec les fichiers réels vérifie l’identification des établissements, les 14 niveaux, la validation, la génération des 21 feuilles et la présence des deux établissements dans le classeur produit.
+
+## API principale
+
+- `POST /api/files/upload`
+- `GET /api/files`
+- `POST /api/files/analyze`
+- `GET /api/files/analysis`
+- `POST /api/fusion/validate`
+- `POST /api/validation/assist`
+- `POST /api/fusion/generate`
+- `GET /api/fusion/{id}/sheets`
+- `GET /api/fusion/{id}/preview`
+- `GET /api/fusion/{id}/download`
+- `GET /api/fusion/history`
+- `GET /api/dashboard`
+
+## Structure
+
+```text
+backend/app/
+  api/
+  services/
+    excel_reader.py
+    column_mapper.py
+    data_validator.py
+    performance_aggregator.py
+    discipline_aggregator.py
+    excel_generator.py
+    ai_assistant.py
+    storage.py
+frontend/src/
+  components/
+  pages/
+  services/
+```
+
+## Sécurité et confidentialité
+
+- Seuls les fichiers `.xlsx` sont acceptés dans cette version ; `.xls` nécessite une conversion préalable.
+- Taille maximale de 20 Mo par fichier.
+- Les fichiers sources sont copiés dans le stockage local et jamais modifiés.
+- Les macros ne sont pas acceptées ni exécutées.
+- Les noms texte sont protégés contre l’injection de formules Excel.
+- Les classeurs sources et le modèle contenant d’autres établissements ne sont pas commités dans ce dépôt public.
+- Les données applicatives sont stockées localement dans `data/` et ce dossier est ignoré par Git.
+
+## Limites connues
+
+- Le modèle Excel doit contenir les sections Public/Privé et les blocs de niveaux attendus ; si le nombre d’établissements dépasse la capacité des lignes du modèle, la génération signale une erreur au lieu de tronquer les données.
+- Le visualiseur utilise HyperFormula ; des formules Excel très avancées peuvent être affichées sans évaluation dans certains cas.
+- La conversion `.xls` n’est pas incluse dans la première version.
