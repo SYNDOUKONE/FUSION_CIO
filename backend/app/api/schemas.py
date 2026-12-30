@@ -15,6 +15,7 @@ class ValidateRequest(FileIdsRequest):
 
 class GenerateRequest(ValidateRequest):
     template_file_id: str | None = None
+    preview: bool = False
 
 
 class AnomalyInput(BaseModel):

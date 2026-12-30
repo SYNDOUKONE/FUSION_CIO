@@ -9,11 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "hyperformula": "^2.7.0",
+    "@univerjs/preset-sheets-core": "^1.7.0",
+    "@univerjs/presets": "^1.7.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-spreadsheet": "^0.9.1",
     "recharts": "^2.15.0"
   },
   "devDependencies": {

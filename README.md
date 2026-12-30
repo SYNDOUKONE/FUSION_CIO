@@ -7,17 +7,18 @@ Application web de consolidation des statistiques scolaires des établissements 
 - Import multiple de fichiers `.xlsx` par glisser-déposer.
 - Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres.
 - Détection des doublons, années incompatibles, cellules obligatoires vides, valeurs négatives et incohérences de totaux.
-- Validation des anomalies avant fusion, avec assistance optionnelle par Gemini.
+- Validation des anomalies avant fusion, avec assistance optionnelle par Gemini et action **Tout cocher**.
 - Agrégation des effectifs et recalcul des pourcentages à partir des effectifs consolidés.
 - Génération d’un classeur Excel basé sur le modèle CIO : 21 feuilles, styles, cellules fusionnées, sous-totaux et formules.
-- Visualiseur tableur dans le navigateur avec HyperFormula, recherche, zoom et onglets de feuilles.
+- Aperçu temporaire du classeur avant la génération définitive, sans l’ajouter à l’historique.
+- Visualiseur tableur Univer dans le navigateur avec styles Excel, formules, cellules fusionnées, dimensions, recherche, zoom et onglets de feuilles.
 - Téléchargement du classeur fusionné et historique des opérations.
 - Tableau de bord avec graphiques basés sur les données réellement importées.
 
 ## Technologies
 
 - Backend : Python, FastAPI, OpenPyXL, Pandas, SQLite.
-- Frontend : React, TypeScript, Vite, Tailwind CSS, Lucide, Recharts, React Spreadsheet et HyperFormula.
+- Frontend : React, TypeScript, Vite, Tailwind CSS, Lucide, Recharts et Univer Sheets.
 - Assistant : API Gemini via `GEMINI_API_KEY`, avec repli sur les règles métier.
 
 ## Installation rapide
@@ -73,9 +74,9 @@ Sans clé, l’assistant utilise les suggestions des règles métier. La clé AP
 2. Importer le classeur `TRIMESTRE 1 FUSION CIO YAKRO 2027.xlsx` ou un modèle équivalent dans **Classeur de référence**.
 3. Vérifier les résultats dans **Analyse**.
 4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées.
-5. Forcer l’année scolaire et choisir le trimestre dans **Fusion**, puis générer le classeur. Les valeurs par défaut sont configurables dans **Paramètres** pour les prochaines années.
-6. Consulter les feuilles dans **Résultats** et télécharger le fichier Excel.
-7. Retrouver les opérations dans **Historique**.
+5. Forcer l’année scolaire et choisir le trimestre dans **Fusion**. Cliquer sur **Aperçu du classeur** pour contrôler la mise en forme sans enregistrer l’opération dans l’historique, puis lancer la génération définitive. Les valeurs par défaut sont configurables dans **Paramètres** pour les prochaines années.
+6. Consulter les feuilles mises en forme dans **Résultats**, puis télécharger le fichier Excel.
+7. Retrouver les fusions définitives dans **Historique**.
 
 L’année forcée est appliquée à tous les fichiers importés, sans exclusion. L’incohérence d’année est validée explicitement sans modifier les fichiers sources. Les données manquantes restent vides et ne sont jamais remplacées silencieusement par zéro.
 
@@ -111,6 +112,7 @@ Le test d’intégration avec les fichiers réels vérifie l’identification de
 - `POST /api/validation/assist`
 - `POST /api/fusion/generate`
 - `GET /api/fusion/{id}/sheets`
+- `GET /api/fusion/{id}/snapshot?sheet=<name>`
 - `GET /api/fusion/{id}/preview`
 - `GET /api/fusion/{id}/download`
 - `GET /api/fusion/history`
@@ -128,6 +130,7 @@ backend/app/
     performance_aggregator.py
     discipline_aggregator.py
     excel_generator.py
+    univer_snapshot.py
     ai_assistant.py
     storage.py
 frontend/src/
@@ -149,5 +152,6 @@ frontend/src/
 ## Limites connues
 
 - Le modèle Excel doit contenir les sections Public/Privé et les blocs de niveaux attendus ; si le nombre d’établissements dépasse la capacité des lignes du modèle, la génération signale une erreur au lieu de tronquer les données.
-- Le visualiseur utilise HyperFormula ; des formules Excel très avancées peuvent être affichées sans évaluation dans certains cas.
+- Les feuilles de disciplines sont très denses : leur affichage dans Univer peut prendre quelques instants.
+- Les formules sont conservées dans le classeur téléchargeable ; la compatibilité de formules Excel très spécifiques avec le moteur de calcul Univer reste à vérifier.
 - La conversion `.xls` n’est pas incluse dans la première version.

@@ -145,6 +145,7 @@ class Storage:
         output_path: Path,
         filename: str,
         summary: dict,
+        status: str = "generated",
     ) -> str:
         fusion_id = uuid4().hex
         with self._connect() as connection:
@@ -156,7 +157,7 @@ class Storage:
                     school_year,
                     trimestre,
                     json.dumps(file_ids),
-                    "generated",
+                    status,
                     str(output_path),
                     filename,
                     json.dumps(summary, ensure_ascii=False),
@@ -176,7 +177,7 @@ class Storage:
 
     def list_fusions(self) -> list[dict]:
         with self._connect() as connection:
-            rows = connection.execute("SELECT * FROM fusions ORDER BY created_at DESC").fetchall()
+            rows = connection.execute("SELECT * FROM fusions WHERE status = 'generated' ORDER BY created_at DESC").fetchall()
         result = []
         for row in rows:
             item = dict(row)

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { FlaskConical, FileSpreadsheet, ShieldCheck } from "lucide-react";
+import { Eye, FlaskConical, FileSpreadsheet, ShieldCheck } from "lucide-react";
 import { api } from "../services/api";
 import type { FileMetadata, Fusion, ValidationResult } from "../types";
+import ExcelViewer from "../components/ExcelViewer";
 
 export default function FusionPage({
   files,
@@ -27,12 +28,17 @@ export default function FusionPage({
   const [templateId, setTemplateId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [previewFusion, setPreviewFusion] = useState<Fusion | null>(null);
 
   useEffect(() => {
     if (!templateId && templates.length) setTemplateId(templates[0].id);
   }, [files]);
 
-  async function generate() {
+  useEffect(() => {
+    setPreviewFusion(null);
+  }, [templateId, targetYear, trimestre]);
+
+  async function generate(preview = false) {
     setLoading(true);
     setError("");
     try {
@@ -43,8 +49,10 @@ export default function FusionPage({
         target_year: targetYear || undefined,
         trimestre,
         resolutions,
+        preview,
       });
-      onGenerated(fusion);
+      if (preview) setPreviewFusion(fusion);
+      else onGenerated(fusion);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : "Échec de la fusion.");
     } finally {
@@ -53,7 +61,7 @@ export default function FusionPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <div className="cio-card p-6">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-50 p-3 text-cio-green"><FlaskConical size={26} /></div>
@@ -90,14 +98,27 @@ export default function FusionPage({
           <div className="mt-1">L’année choisie est appliquée à tous les fichiers importés, sans exclusion.</div>
         </div>
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <button className="cio-button-primary w-full py-3" onClick={generate} disabled={loading || !fileIds.length || !templateId || !targetYear}>
-          <FlaskConical size={18} /> {loading ? "Génération en cours…" : "GÉNÉRER LE CLASSEUR FUSIONNÉ"}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button className="cio-button-secondary" onClick={() => generate(true)} disabled={loading || !fileIds.length || !templateId || !targetYear}>
+            <Eye size={18} /> {loading ? "Traitement…" : "Aperçu du classeur"}
+          </button>
+          <button className="cio-button-primary flex-1 py-3" onClick={() => generate(false)} disabled={loading || !fileIds.length || !templateId || !targetYear}>
+            <FlaskConical size={18} /> {loading ? "Génération en cours…" : "GÉNÉRER LE CLASSEUR FUSIONNÉ"}
+          </button>
+        </div>
       </div>
       {validation && (
         <div className={`flex items-center gap-3 rounded-xl p-4 text-sm ${validation.can_fuse ? "bg-emerald-50 text-cio-green" : "bg-amber-50 text-amber-800"}`}>
           <ShieldCheck size={20} />
           {validation.can_fuse ? "Validation terminée : vous pouvez générer le classeur." : "Des anomalies restent bloquantes. Retournez à la page Validation pour les examiner."}
+        </div>
+      )}
+      {previewFusion && (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-cio-blue">
+            Aperçu avant génération définitive. Vérifiez l’alignement et la mise en forme, puis cliquez sur <strong>GÉNÉRER LE CLASSEUR FUSIONNÉ</strong> si tout est correct.
+          </div>
+          <ExcelViewer fusionId={previewFusion.id} />
         </div>
       )}
     </div>

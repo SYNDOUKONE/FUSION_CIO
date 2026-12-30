@@ -54,6 +54,7 @@ export const api = {
     target_year?: string;
     trimestre?: number;
     resolutions?: Record<string, boolean>;
+    preview?: boolean;
   }): Promise<Fusion> {
     return request("/api/fusion/generate", jsonOptions("POST", payload));
   },
@@ -68,6 +69,9 @@ export const api = {
   },
   async preview(fusionId: string, sheet: string, offset = 0, limit = 500): Promise<Preview> {
     return request(`/api/fusion/${fusionId}/preview?sheet=${encodeURIComponent(sheet)}&offset=${offset}&limit=${limit}`);
+  },
+  async snapshot(fusionId: string, sheet: string): Promise<any> {
+    return request(`/api/fusion/${fusionId}/snapshot?sheet=${encodeURIComponent(sheet)}`);
   },
   downloadUrl(fusionId: string): string {
     return `/api/fusion/${fusionId}/download`;

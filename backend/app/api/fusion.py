@@ -12,6 +12,7 @@ from ..services.data_validator import anomaly_summary, can_fuse, validate_establ
 from ..services.excel_generator import generate_workbook
 from ..services.performance_aggregator import dashboard_stats
 from ..services.storage import Storage
+from ..services.univer_snapshot import workbook_to_univer_snapshot
 from .common import load_establishments
 from .schemas import GenerateRequest
 
@@ -60,7 +61,7 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
         if not template_path.exists():
             raise HTTPException(status_code=400, detail="Importez le classeur Excel de référence comme modèle.")
 
-    filename = f"TRIMESTRE_{trimestre}_FUSION_CIO_YAMOUSSOUKRO_{target_year.replace('-', '_')}.xlsx"
+    filename = f"{'APERCU_' if payload.preview else ''}TRIMESTRE_{trimestre}_FUSION_CIO_YAMOUSSOUKRO_{target_year.replace('-', '_')}.xlsx"
     output_path = storage.output_dir / f"{uuid4().hex}_{filename}"
     try:
         generate_workbook(template_path, output_path, selected, target_year, trimestre)
@@ -69,8 +70,17 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
     summary = dashboard_stats(selected)
     summary["excluded_establishments"] = []
     summary["year_forced"] = bool(payload.target_year)
+    summary["preview"] = payload.preview
     summary["anomalies"] = anomaly_summary(anomalies)
-    fusion_id = storage.save_fusion(target_year, trimestre, payload.file_ids, output_path, filename, summary)
+    fusion_id = storage.save_fusion(
+        target_year,
+        trimestre,
+        payload.file_ids,
+        output_path,
+        filename,
+        summary,
+        status="preview" if payload.preview else "generated",
+    )
     return storage.get_fusion(fusion_id)
 
 
@@ -86,6 +96,27 @@ def fusion_sheets(fusion_id: str, storage: Storage = Depends(get_storage)):
     sheets = [{"name": ws.title, "rows": ws.max_row, "columns": ws.max_column} for ws in wb.worksheets]
     wb.close()
     return sheets
+
+
+@router.get("/{fusion_id}/snapshot")
+def fusion_snapshot(
+    fusion_id: str,
+    sheet: str | None = None,
+    storage: Storage = Depends(get_storage),
+):
+    fusion = _fusion_or_404(storage, fusion_id)
+    workbook = load_workbook(fusion["output_path"], data_only=False)
+    cached_workbook = load_workbook(fusion["output_path"], data_only=True)
+    if sheet is None:
+        sheet = workbook.sheetnames[0]
+    if sheet not in workbook.sheetnames:
+        workbook.close()
+        cached_workbook.close()
+        raise HTTPException(status_code=404, detail="Feuille introuvable.")
+    snapshot = workbook_to_univer_snapshot(workbook, cached_workbook, fusion, sheet)
+    workbook.close()
+    cached_workbook.close()
+    return snapshot
 
 
 @router.get("/{fusion_id}/preview")
