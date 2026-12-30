@@ -18,6 +18,11 @@ class GenerateRequest(ValidateRequest):
     preview: bool = False
 
 
+class AnalyzeRequest(FileIdsRequest):
+    statuses: dict[str, str] = {}
+    establishment_names: dict[str, str] = {}
+
+
 class AnomalyInput(BaseModel):
     id: str
     code: str = ""

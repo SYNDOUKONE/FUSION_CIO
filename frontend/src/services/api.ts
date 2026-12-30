@@ -36,8 +36,12 @@ export const api = {
   async deleteFile(id: string): Promise<void> {
     await request(`/api/files/file/${id}`, { method: "DELETE" });
   },
-  async analyze(fileIds: string[]): Promise<Analysis[]> {
-    return request("/api/files/analyze", jsonOptions("POST", { file_ids: fileIds }));
+  async analyze(
+    fileIds: string[],
+    statuses: Record<string, "PUBLIC" | "PRIVÉ"> = {},
+    establishmentNames: Record<string, string> = {},
+  ): Promise<Analysis[]> {
+    return request("/api/files/analyze", jsonOptions("POST", { file_ids: fileIds, statuses, establishment_names: establishmentNames }));
   },
   async listAnalysis(): Promise<Analysis[]> {
     return request("/api/files/analysis");
