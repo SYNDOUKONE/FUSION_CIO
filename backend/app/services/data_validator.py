@@ -89,12 +89,30 @@ def validate_establishments(
                 )
             )
 
+    missing_establishment_files = {
+        establishment.file_id
+        for establishment in establishments
+        if not normalize_text(establishment.name)
+    }
     missing_status_files = {
         establishment.file_id
         for establishment in establishments
         if normalize_status(establishment.status) not in {"PUBLIC", "PRIVÉ"}
     }
     for establishment in establishments:
+        if establishment.file_id in missing_establishment_files and not any(
+            item.code == "MISSING_ESTABLISHMENT" for item in establishment.anomalies
+        ):
+            anomalies.append(
+                _anomaly(
+                    "MISSING_ESTABLISHMENT",
+                    "Nom de l’établissement non détecté.",
+                    "Renseignez le nom officiel dans la cellule Etablissement du fichier, puis réanalysez ; le simple cochage ne suffit pas.",
+                    establishment=establishment,
+                    blocking=True,
+                    severity="error",
+                )
+            )
         if establishment.file_id in missing_status_files:
             anomalies.append(
                 _anomaly(
@@ -244,6 +262,8 @@ def validate_establishments(
 
     for anomaly in anomalies:
         if anomaly.code == "MISSING_STATUS" and anomaly.file_id in missing_status_files:
+            anomaly.resolved = False
+        elif anomaly.code == "MISSING_ESTABLISHMENT" and anomaly.file_id in missing_establishment_files:
             anomaly.resolved = False
         elif resolutions.get(anomaly.id):
             anomaly.resolved = True

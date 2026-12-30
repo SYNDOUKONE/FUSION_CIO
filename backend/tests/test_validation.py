@@ -24,6 +24,17 @@ def test_missing_status_cannot_be_resolved_without_a_correction():
     assert can_fuse(validate_establishments([item], {missing.id: True}))
 
 
+def test_missing_establishment_cannot_be_resolved_without_a_name():
+    item = EstablishmentData(file_id="file-2", filename="CSP.xlsx", name="", status="PUBLIC")
+    anomalies = validate_establishments([item])
+    missing = next(anomaly for anomaly in anomalies if anomaly.code == "MISSING_ESTABLISHMENT")
+    assert missing.blocking
+    assert not can_fuse(validate_establishments([item], {missing.id: True}))
+
+    item.name = "Collège test"
+    assert can_fuse(validate_establishments([item], {missing.id: True}))
+
+
 def test_empty_assist_request_is_accepted():
     assert AssistRequest(anomalies=[]).anomalies == []
 

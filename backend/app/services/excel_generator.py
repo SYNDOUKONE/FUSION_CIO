@@ -207,6 +207,8 @@ def _populate_rendement_sheet(ws, establishments: list[EstablishmentData], sheet
     levels = _levels_for_sheet(sheet_key)
     rows = []
     for establishment in establishments:
+        if not normalize_text(establishment.name):
+            raise ValueError(f"Nom de l’établissement manquant pour {establishment.filename}")
         if normalize_status(establishment.status) not in {"PUBLIC", "PRIVÉ"}:
             raise ValueError(f"Statut Public/Privé manquant pour {establishment.name}")
         if sheet_key in DETAIL_LEVELS and sheet_key not in establishment.levels:

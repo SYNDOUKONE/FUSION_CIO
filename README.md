@@ -5,7 +5,7 @@ Application web de consolidation des statistiques scolaires des établissements 
 ## Fonctionnalités
 
 - Import multiple de fichiers `.xlsx` par glisser-déposer.
-- Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres.
+- Analyse automatique des feuilles, en-têtes, établissements, niveaux, disciplines, années scolaires et trimestres ; **Réanalyser** recharge les fichiers depuis le disque.
 - Détection des doublons, années incompatibles, cellules obligatoires vides, valeurs négatives et incohérences de totaux.
 - Validation des anomalies avant fusion, avec assistance optionnelle par Gemini et action **Tout cocher**.
 - Correction du statut Public/Privé dans une copie approuvée, manuellement ou avec une proposition Gemini ; les fichiers originaux sont conservés.
@@ -76,7 +76,7 @@ Vous pouvez aussi exporter les variables avant de lancer le backend. Sans clé, 
 1. Importer les fichiers des établissements dans **Importation**.
 2. Importer le classeur `TRIMESTRE 1 FUSION CIO YAKRO 2027.xlsx` ou un modèle équivalent dans **Classeur de référence**.
 3. Vérifier les résultats dans **Analyse**.
-4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées. Pour un statut manquant, choisir **Public** ou **Privé** puis **Corriger une copie**, ou utiliser la proposition Gemini après approbation ; relancer ensuite le contrôle.
+4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées. Pour un statut manquant, choisir **Public** ou **Privé** puis **Corriger une copie**, ou utiliser la proposition Gemini après approbation ; relancer ensuite le contrôle. Si le **nom de l’établissement** est absent, renseignez la cellule **Etablissement** du classeur (en général `B7`), enregistrez, puis cliquez sur **Réanalyser** ; le simple cochage de cette anomalie ne suffit pas.
 5. Forcer l’année scolaire et choisir le trimestre dans **Fusion**. Cliquer sur **Aperçu du classeur** pour contrôler la mise en forme sans enregistrer l’opération dans l’historique, puis lancer la génération définitive. Les valeurs par défaut sont configurables dans **Paramètres** pour les prochaines années.
 6. Consulter les feuilles mises en forme dans **Résultats**, puis télécharger le fichier Excel.
 7. Retrouver les fusions définitives dans **Historique**.

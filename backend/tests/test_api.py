@@ -53,8 +53,9 @@ def test_forced_year_keeps_all_establishments(tmp_path: Path):
         worksheet["C7"] = None
         workbook.save(correction_path)
         workbook.close()
-        storage.update_file(file_ids[0], status="uploaded", analysis=None)
-        assert client.post("/api/files/analyze", json={"file_ids": file_ids}).status_code == 200
+        reanalysis = client.post("/api/files/analyze", json={"file_ids": file_ids})
+        assert reanalysis.status_code == 200, reanalysis.text
+        assert reanalysis.json()[0]["establishment"]["status"] == ""
         original_content = correction_path.read_bytes()
         correction_response = client.post(
             f"/api/files/file/{file_ids[0]}/correct-status",

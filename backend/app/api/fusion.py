@@ -44,9 +44,14 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
     if not can_fuse(anomalies):
         blocking_anomalies = [item for item in anomalies if item.blocking and not item.resolved]
         missing_status_names = sorted({item.establishment for item in blocking_anomalies if item.code == "MISSING_STATUS" and item.establishment})
+        filenames = {item.file_id: item.filename for item in selected}
+        missing_establishment_files = sorted({item.file_id for item in blocking_anomalies if item.code == "MISSING_ESTABLISHMENT"})
         message = "Des anomalies bloquantes doivent être validées avant la fusion."
         if missing_status_names:
             message += " Statut Public/Privé à corriger pour : " + ", ".join(missing_status_names) + "."
+        if missing_establishment_files:
+            names = [filenames.get(file_id, file_id) for file_id in missing_establishment_files]
+            message += " Nom d’établissement à renseigner pour : " + ", ".join(names) + "."
         raise HTTPException(
             status_code=409,
             detail={
