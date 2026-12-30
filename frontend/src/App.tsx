@@ -16,6 +16,8 @@ export default function App() {
   const [files, setFiles] = useState<FileMetadata[]>([]);
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [targetYear, setTargetYear] = useState(() => localStorage.getItem("cio_default_year") || "");
+  const [trimestre, setTrimestre] = useState(() => Number(localStorage.getItem("cio_default_trimestre") || 1));
   const [fusion, setFusion] = useState<Fusion | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState("");
@@ -33,7 +35,30 @@ export default function App() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!targetYear && validation?.detected_years.length) {
+      const year = validation.detected_years.at(-1) || "";
+      setTargetYear(year);
+      if (year) localStorage.setItem("cio_default_year", year);
+    }
+  }, [targetYear, validation]);
   const sourceIds = files.filter((file) => file.role === "source").map((file) => file.id);
+
+  function changeTargetYear(year: string) {
+    setTargetYear(year);
+    if (year) localStorage.setItem("cio_default_year", year);
+    setValidation(null);
+  }
+
+  function changeTrimestre(value: number) {
+    setTrimestre(value);
+    localStorage.setItem("cio_default_trimestre", String(value));
+  }
+
+  function saveSettings(year: string, value: number) {
+    changeTargetYear(year);
+    changeTrimestre(value);
+  }
 
   function generated(result: Fusion) {
     setFusion(result);
@@ -47,11 +72,11 @@ export default function App() {
       {page === "dashboard" && <DashboardPage refreshKey={refreshKey} />}
       {page === "import" && <ImportPage files={files} onFilesChanged={() => refresh(true)} onAnalyzed={() => refresh()} />}
       {page === "analysis" && <AnalysisPage analyses={analyses} fileIds={sourceIds} onAnalyzed={() => refresh()} />}
-      {page === "validation" && <ValidationPage fileIds={sourceIds} validation={validation} onValidation={setValidation} />}
-      {page === "fusion" && <FusionPage files={files} fileIds={sourceIds} validation={validation} onGenerated={generated} />}
+      {page === "validation" && <ValidationPage fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} onValidation={setValidation} />}
+      {page === "fusion" && <FusionPage files={files} fileIds={sourceIds} validation={validation} targetYear={targetYear} onTargetYearChange={changeTargetYear} trimestre={trimestre} onTrimestreChange={changeTrimestre} onGenerated={generated} />}
       {page === "results" && <ResultsPage fusion={fusion} />}
       {page === "history" && <HistoryPage onSelect={(result) => { setFusion(result); setPage("results"); }} />}
-      {page === "settings" && <SettingsPage />}
+      {page === "settings" && <SettingsPage year={targetYear} trimestre={trimestre} onSave={saveSettings} />}
     </Layout>
   );
 }

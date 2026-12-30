@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.dependencies import get_storage
+from app.main import app
+from app.services.storage import Storage
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("CIO_TEST_FILES_DIR"),
+    reason="Définir CIO_TEST_FILES_DIR pour tester avec les classeurs réels.",
+)
+
+
+def test_forced_year_keeps_all_establishments(tmp_path: Path):
+    root = Path(os.environ["CIO_TEST_FILES_DIR"])
+    source_paths = [path for path in sorted(root.rglob("*.xlsx")) if not path.name.startswith("TRIMESTRE")]
+    template = next(root.rglob("TRIMESTRE*.xlsx"))
+    storage = Storage(tmp_path / "data")
+    app.dependency_overrides[get_storage] = lambda: storage
+    client = TestClient(app)
+    try:
+        with source_paths[0].open("rb") as first, source_paths[1].open("rb") as second:
+            response = client.post(
+                "/api/files/upload",
+                files=[
+                    ("files", (source_paths[0].name, first, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")),
+                    ("files", (source_paths[1].name, second, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")),
+                ],
+                data={"role": "source"},
+            )
+        assert response.status_code == 200
+        file_ids = [item["id"] for item in response.json()]
+        with template.open("rb") as handle:
+            response = client.post(
+                "/api/files/upload",
+                files=[("files", (template.name, handle, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))],
+                data={"role": "template"},
+            )
+        template_id = response.json()[0]["id"]
+        assert client.post("/api/files/analyze", json={"file_ids": file_ids}).status_code == 200
+
+        validation = client.post(
+            "/api/fusion/validate",
+            json={"file_ids": file_ids, "target_year": "2026-2027"},
+        ).json()
+        assert validation["target_year"] == "2026-2027"
+        assert validation["excluded_establishments"] == []
+        assert validation["year_forced"] is True
+        assert any("PEPINIERE" in item["establishment"] for item in validation["anomalies"])
+        assert not any(item["code"] == "YEAR_MISMATCH" and item["blocking"] and not item["resolved"] for item in validation["anomalies"])
+        resolutions = {item["id"]: True for item in validation["anomalies"] if item["blocking"]}
+        assert resolutions
+
+        response = client.post(
+            "/api/fusion/generate",
+            json={
+                "file_ids": file_ids,
+                "template_file_id": template_id,
+                "target_year": "2026-2027",
+                "trimestre": 1,
+                "resolutions": resolutions,
+            },
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["summary"]["excluded_establishments"] == []
+        assert response.json()["summary"]["establishments"] == 2
+        assert response.json()["summary"]["year_forced"] is True
+    finally:
+        app.dependency_overrides.clear()

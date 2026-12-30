@@ -1,22 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Save, Settings } from "lucide-react";
 
-export default function SettingsPage() {
-  const [year, setYear] = useState(localStorage.getItem("cio_default_year") || "2026-2027");
-  const [trimestre, setTrimestre] = useState(Number(localStorage.getItem("cio_default_trimestre") || 1));
+export default function SettingsPage({
+  year,
+  trimestre,
+  onSave,
+}: {
+  year: string;
+  trimestre: number;
+  onSave: (year: string, trimestre: number) => void;
+}) {
+  const [draftYear, setDraftYear] = useState(year);
+  const [draftTrimestre, setDraftTrimestre] = useState(trimestre);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setDraftYear(year);
+    setDraftTrimestre(trimestre);
+  }, [year, trimestre]);
+
   function save() {
-    localStorage.setItem("cio_default_year", year);
-    localStorage.setItem("cio_default_trimestre", String(trimestre));
+    onSave(draftYear, draftTrimestre);
     setSaved(true);
   }
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="cio-card p-6">
         <div className="flex items-center gap-3"><Settings className="text-cio-green" /><h2 className="text-lg font-bold text-cio-dark">Paramètres par défaut</h2></div>
+        <p className="mt-2 text-sm text-slate-500">Ces valeurs seront proposées pour les prochains trimestres et les prochaines années scolaires.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div><label className="mb-2 block text-sm font-semibold">Année scolaire</label><input className="cio-input" value={year} onChange={(event) => setYear(event.target.value)} /></div>
-          <div><label className="mb-2 block text-sm font-semibold">Trimestre</label><select className="cio-input" value={trimestre} onChange={(event) => setTrimestre(Number(event.target.value))}>{[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}er trimestre</option>)}</select></div>
+          <div><label className="mb-2 block text-sm font-semibold">Année scolaire</label><input className="cio-input" value={draftYear} onChange={(event) => setDraftYear(event.target.value)} placeholder="2026-2027" /></div>
+          <div><label className="mb-2 block text-sm font-semibold">Trimestre</label><select className="cio-input" value={draftTrimestre} onChange={(event) => setDraftTrimestre(Number(event.target.value))}>{[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}er trimestre</option>)}</select></div>
         </div>
         <button className="cio-button-primary mt-5" onClick={save}><Save size={17} /> Enregistrer</button>
         {saved && <p className="mt-3 text-sm text-cio-green">Préférences enregistrées dans ce navigateur.</p>}

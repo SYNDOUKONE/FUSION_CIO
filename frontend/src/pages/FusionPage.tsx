@@ -7,24 +7,30 @@ export default function FusionPage({
   files,
   fileIds,
   validation,
+  targetYear,
+  onTargetYearChange,
+  trimestre,
+  onTrimestreChange,
   onGenerated,
 }: {
   files: FileMetadata[];
   fileIds: string[];
   validation: ValidationResult | null;
+  targetYear: string;
+  onTargetYearChange: (year: string) => void;
+  trimestre: number;
+  onTrimestreChange: (trimestre: number) => void;
   onGenerated: (fusion: Fusion) => void;
 }) {
   const templates = files.filter((file) => file.role === "template");
+  const yearOptions = Array.from(new Set([...(validation?.detected_years || []), ...(targetYear ? [targetYear] : [])]));
   const [templateId, setTemplateId] = useState("");
-  const [targetYear, setTargetYear] = useState("");
-  const [trimestre, setTrimestre] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!templateId && templates.length) setTemplateId(templates[0].id);
-    if (!targetYear && validation?.detected_years.length) setTargetYear(validation.detected_years.at(-1) || "");
-  }, [templates, validation]);
+  }, [files]);
 
   async function generate() {
     setLoading(true);
@@ -68,20 +74,20 @@ export default function FusionPage({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">Année scolaire cible</label>
-            <input className="cio-input" list="school-years" value={targetYear} onChange={(event) => setTargetYear(event.target.value)} placeholder="2026-2027" />
-            <datalist id="school-years">{validation?.detected_years.map((year) => <option key={year} value={year} />)}</datalist>
+            <label className="mb-2 block text-sm font-semibold text-slate-700">Année scolaire forcée</label>
+            <input className="cio-input" list="school-years" value={targetYear} onChange={(event) => onTargetYearChange(event.target.value)} placeholder="2026-2027" />
+            <datalist id="school-years">{yearOptions.map((year) => <option key={year} value={year} />)}</datalist>
           </div>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700">Trimestre</label>
-            <select className="cio-input" value={trimestre} onChange={(event) => setTrimestre(Number(event.target.value))}>
+            <select className="cio-input" value={trimestre} onChange={(event) => onTrimestreChange(Number(event.target.value))}>
               {[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}er trimestre</option>)}
             </select>
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
           <div className="font-semibold text-cio-dark">{fileIds.length} fichier(s) source(s) sélectionné(s)</div>
-          <div className="mt-1">Les fichiers d’une autre année que la cible seront exclus après validation.</div>
+          <div className="mt-1">L’année choisie est appliquée à tous les fichiers importés, sans exclusion.</div>
         </div>
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button className="cio-button-primary w-full py-3" onClick={generate} disabled={loading || !fileIds.length || !templateId || !targetYear}>

@@ -16,21 +16,30 @@ router = APIRouter(prefix="/api", tags=["validation"])
 @router.post("/fusion/validate")
 def validate_fusion(payload: ValidateRequest, storage: Storage = Depends(get_storage)):
     establishments = load_establishments(storage, payload.file_ids)
-    anomalies = validate_establishments(establishments, payload.resolutions)
+    available_years = sorted({item.school_year for item in establishments if item.school_year})
+    target_year = payload.target_year or (available_years[0] if len(available_years) == 1 else None)
+    selected = establishments
+    anomalies = validate_establishments(selected, payload.resolutions)
+    if payload.target_year:
+        for anomaly in anomalies:
+            if anomaly.code == "YEAR_MISMATCH":
+                anomaly.resolved = True
     allowed = can_fuse(anomalies)
     validation_id = storage.save_validation(
         payload.file_ids,
         [item.to_dict() for item in anomalies],
         allowed,
     )
-    years = sorted({item.school_year for item in establishments if item.school_year})
     return {
         "validation_id": validation_id,
         "anomalies": [item.to_dict() for item in anomalies],
         "summary": anomaly_summary(anomalies),
         "can_fuse": allowed,
-        "detected_years": years,
-        "detected_trimesters": sorted({item.trimester for item in establishments if item.trimester is not None}),
+        "detected_years": available_years,
+        "target_year": target_year,
+        "year_forced": bool(payload.target_year),
+        "excluded_establishments": [],
+        "detected_trimesters": sorted({item.trimester for item in selected if item.trimester is not None}),
     }
 
 

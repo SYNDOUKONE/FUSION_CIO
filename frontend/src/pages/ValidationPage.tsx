@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { Bot, CheckCheck, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "../services/api";
 import type { Anomaly, ValidationResult } from "../types";
 
 export default function ValidationPage({
   fileIds,
   validation,
+  targetYear,
+  onTargetYearChange,
   onValidation,
 }: {
   fileIds: string[];
   validation: ValidationResult | null;
+  targetYear: string;
+  onTargetYearChange: (year: string) => void;
   onValidation: (result: ValidationResult) => void;
 }) {
   const [resolutions, setResolutions] = useState<Record<string, boolean>>({});
@@ -26,7 +30,7 @@ export default function ValidationPage({
     setLoading(true);
     setError("");
     try {
-      onValidation(await api.validate(fileIds, resolutions));
+      onValidation(await api.validate(fileIds, resolutions, targetYear));
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : "Échec de la validation.");
     } finally {
@@ -51,6 +55,7 @@ export default function ValidationPage({
   }
 
   const anomalies = validation?.anomalies || [];
+  const yearOptions = Array.from(new Set([...(validation?.detected_years || []), ...(targetYear ? [targetYear] : [])]));
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,8 +65,18 @@ export default function ValidationPage({
         </div>
         <div className="flex gap-2">
           <button className="cio-button-secondary" onClick={assist} disabled={loading || !anomalies.length}><Bot size={17} /> Aide Gemini</button>
+          <button className="cio-button-secondary" onClick={() => setResolutions(Object.fromEntries(anomalies.map((item) => [item.id, true])))} disabled={!anomalies.length}><CheckCheck size={17} /> Tout cocher</button>
           <button className="cio-button-primary" onClick={validate} disabled={loading || !fileIds.length}><ShieldCheck size={17} /> {loading ? "Contrôle…" : "Contrôler les données"}</button>
         </div>
+      </div>
+      <div className="cio-card flex flex-wrap items-center gap-4 p-4">
+        <div className="min-w-56 flex-1">
+          <label className="mb-2 block text-sm font-semibold text-slate-700">Année scolaire forcée</label>
+          <select className="cio-input" value={targetYear} onChange={(event) => onTargetYearChange(event.target.value)}>
+            {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </div>
+        <p className="max-w-md text-xs text-slate-500">Cette année est appliquée à tous les fichiers importés. L’incohérence d’année est validée explicitement, sans modifier les fichiers sources.</p>
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {validation && (
