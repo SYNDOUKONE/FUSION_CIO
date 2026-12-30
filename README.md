@@ -73,11 +73,11 @@ Sans clé, l’assistant utilise les suggestions des règles métier. La clé AP
 2. Importer le classeur `TRIMESTRE 1 FUSION CIO YAKRO 2027.xlsx` ou un modèle équivalent dans **Classeur de référence**.
 3. Vérifier les résultats dans **Analyse**.
 4. Lancer le contrôle dans **Validation**, examiner les anomalies et cocher celles qui ont été corrigées ou explicitement validées.
-5. Choisir l’année scolaire cible et le trimestre dans **Fusion**, puis générer le classeur.
+5. Forcer l’année scolaire et choisir le trimestre dans **Fusion**, puis générer le classeur. Les valeurs par défaut sont configurables dans **Paramètres** pour les prochaines années.
 6. Consulter les feuilles dans **Résultats** et télécharger le fichier Excel.
 7. Retrouver les opérations dans **Historique**.
 
-Les fichiers d’une autre année que la cible sont exclus après validation. Les données manquantes restent vides et ne sont jamais remplacées silencieusement par zéro.
+L’année forcée est appliquée à tous les fichiers importés, sans exclusion. L’incohérence d’année est validée explicitement sans modifier les fichiers sources. Les données manquantes restent vides et ne sont jamais remplacées silencieusement par zéro.
 
 ## Tests
 

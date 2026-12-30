@@ -42,8 +42,8 @@ export const api = {
   async listAnalysis(): Promise<Analysis[]> {
     return request("/api/files/analysis");
   },
-  async validate(fileIds: string[], resolutions: Record<string, boolean> = {}): Promise<ValidationResult> {
-    return request("/api/fusion/validate", jsonOptions("POST", { file_ids: fileIds, resolutions }));
+  async validate(fileIds: string[], resolutions: Record<string, boolean> = {}, targetYear?: string): Promise<ValidationResult> {
+    return request("/api/fusion/validate", jsonOptions("POST", { file_ids: fileIds, resolutions, target_year: targetYear || undefined }));
   },
   async assist(anomalies: ValidationResult["anomalies"]): Promise<any> {
     return request("/api/validation/assist", jsonOptions("POST", { anomalies }));

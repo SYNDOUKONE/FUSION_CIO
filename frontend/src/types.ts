@@ -66,6 +66,9 @@ export interface ValidationResult {
   summary: { total: number; blocking: number; warnings: number; resolved: number };
   can_fuse: boolean;
   detected_years: string[];
+  target_year?: string;
+  year_forced?: boolean;
+  excluded_establishments?: string[];
   detected_trimesters: number[];
 }
 

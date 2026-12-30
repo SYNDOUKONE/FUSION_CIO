@@ -28,7 +28,18 @@ def _fusion_or_404(storage: Storage, fusion_id: str) -> dict:
 @router.post("/generate")
 def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_storage)):
     establishments = load_establishments(storage, payload.file_ids)
-    anomalies = validate_establishments(establishments, payload.resolutions)
+    years = sorted({item.school_year for item in establishments if item.school_year})
+    target_year = payload.target_year or (years[0] if len(years) == 1 else None)
+    if not target_year:
+        raise HTTPException(status_code=400, detail="Choisissez l’année scolaire cible.")
+    selected = establishments
+    if not selected:
+        raise HTTPException(status_code=400, detail="Aucun établissement pour l’année cible.")
+    anomalies = validate_establishments(selected, payload.resolutions)
+    if payload.target_year:
+        for anomaly in anomalies:
+            if anomaly.code == "YEAR_MISMATCH":
+                anomaly.resolved = True
     if not can_fuse(anomalies):
         raise HTTPException(
             status_code=409,
@@ -37,13 +48,6 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
                 "anomalies": [item.to_dict() for item in anomalies if item.blocking and not item.resolved],
             },
         )
-    years = sorted({item.school_year for item in establishments if item.school_year})
-    target_year = payload.target_year or (years[0] if len(years) == 1 else None)
-    if not target_year:
-        raise HTTPException(status_code=400, detail="Choisissez l’année scolaire cible.")
-    selected = [item for item in establishments if item.school_year == target_year]
-    if not selected:
-        raise HTTPException(status_code=400, detail="Aucun établissement pour l’année cible.")
     trimestre = payload.trimestre or selected[0].trimester or 1
 
     if payload.template_file_id:
@@ -63,7 +67,8 @@ def generate_fusion(payload: GenerateRequest, storage: Storage = Depends(get_sto
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Échec de la génération : {exc}") from exc
     summary = dashboard_stats(selected)
-    summary["excluded_establishments"] = [item.name for item in establishments if item not in selected]
+    summary["excluded_establishments"] = []
+    summary["year_forced"] = bool(payload.target_year)
     summary["anomalies"] = anomaly_summary(anomalies)
     fusion_id = storage.save_fusion(target_year, trimestre, payload.file_ids, output_path, filename, summary)
     return storage.get_fusion(fusion_id)
