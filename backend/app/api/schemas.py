@@ -34,4 +34,9 @@ class AnomalyInput(BaseModel):
 
 
 class AssistRequest(BaseModel):
-    anomalies: list[AnomalyInput] = Field(min_length=1, max_length=10)
+    anomalies: list[AnomalyInput] = Field(default_factory=list, max_length=10)
+
+
+class StatusCorrectionRequest(BaseModel):
+    status: str
+    confirm: bool = False
