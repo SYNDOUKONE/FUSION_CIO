@@ -6,7 +6,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 
 from ..models import EstablishmentData
 from ..utils.constants import CYCLE1_LEVELS, CYCLE2_LEVELS, DETAIL_LEVELS, DISCIPLINE_SHEETS, RENDEMENT_SHEETS
@@ -59,58 +59,82 @@ def _ordinal(value: int) -> str:
     return f"{value}er" if value == 1 else f"{value}ème"
 
 
-def _write_rendement_formulas(ws, row: int) -> None:
-    _set(ws, row, "E", f'=IF(COUNT(C{row}:D{row})<2,"",C{row}+D{row})')
-    _set(ws, row, "H", f'=IF(COUNT(F{row}:G{row})<2,"",F{row}+G{row})')
-    _set(ws, row, "I", f'=IF(OR(C{row}="",F{row}=""),"",C{row}-F{row})')
-    _set(ws, row, "J", f'=IF(OR(D{row}="",G{row}=""),"",D{row}-G{row})')
-    _set(ws, row, "K", f'=IF(COUNT(I{row}:J{row})<2,"",I{row}+J{row})')
-    _set(ws, row, "M", f'=IFERROR(L{row}/F{row},"")')
-    _set(ws, row, "O", f'=IFERROR(N{row}/G{row},"")')
-    _set(ws, row, "P", f'=IF(COUNT(L{row},N{row})<2,"",L{row}+N{row})')
-    _set(ws, row, "Q", f'=IFERROR(P{row}/H{row},"")')
-    _set(ws, row, "S", f'=IFERROR(R{row}/F{row},"")')
-    _set(ws, row, "U", f'=IFERROR(T{row}/G{row},"")')
-    _set(ws, row, "V", f'=IF(COUNT(R{row},T{row})<2,"",R{row}+T{row})')
-    _set(ws, row, "W", f'=IFERROR(V{row}/H{row},"")')
-    _set(ws, row, "Y", f'=IFERROR(X{row}/F{row},"")')
-    _set(ws, row, "AA", f'=IFERROR(Z{row}/G{row},"")')
-    _set(ws, row, "AB", f'=IF(COUNT(X{row},Z{row})<2,"",X{row}+Z{row})')
-    _set(ws, row, "AC", f'=IFERROR(AB{row}/H{row},"")')
+def _shift_column(column: str, offset: int) -> str:
+    if not offset:
+        return column
+    return get_column_letter(column_index_from_string(column) + offset)
 
 
-def _write_rendement_row(ws, row: int, establishment, values: dict[str, Any]) -> None:
+def _write_rendement_formulas(ws, row: int, offset: int = 0) -> None:
+    c = lambda column: _shift_column(column, offset)
+    formulas = {
+        "E": f'=IF(COUNT({c("C")}{row}:{c("D")}{row})<2,"",{c("C")}{row}+{c("D")}{row})',
+        "H": f'=IF(COUNT({c("F")}{row}:{c("G")}{row})<2,"",{c("F")}{row}+{c("G")}{row})',
+        "I": f'=IF(OR({c("C")}{row}="",{c("F")}{row}=""),"",{c("C")}{row}-{c("F")}{row})',
+        "J": f'=IF(OR({c("D")}{row}="",{c("G")}{row}=""),"",{c("D")}{row}-{c("G")}{row})',
+        "K": f'=IF(COUNT({c("I")}{row}:{c("J")}{row})<2,"",{c("I")}{row}+{c("J")}{row})',
+        "M": f'=IFERROR({c("L")}{row}/{c("F")}{row},"")',
+        "O": f'=IFERROR({c("N")}{row}/{c("G")}{row},"")',
+        "P": f'=IF(COUNT({c("L")}{row},{c("N")}{row})<2,"",{c("L")}{row}+{c("N")}{row})',
+        "Q": f'=IFERROR({c("P")}{row}/{c("H")}{row},"")',
+        "S": f'=IFERROR({c("R")}{row}/{c("F")}{row},"")',
+        "U": f'=IFERROR({c("T")}{row}/{c("G")}{row},"")',
+        "V": f'=IF(COUNT({c("R")}{row},{c("T")}{row})<2,"",{c("R")}{row}+{c("T")}{row})',
+        "W": f'=IFERROR({c("V")}{row}/{c("H")}{row},"")',
+        "Y": f'=IFERROR({c("X")}{row}/{c("F")}{row},"")',
+        "AA": f'=IFERROR({c("Z")}{row}/{c("G")}{row},"")',
+        "AB": f'=IF(COUNT({c("X")}{row},{c("Z")}{row})<2,"",{c("X")}{row}+{c("Z")}{row})',
+        "AC": f'=IFERROR({c("AB")}{row}/{c("H")}{row},"")',
+    }
+    for column, formula in formulas.items():
+        _set(ws, row, c(column), formula)
+
+
+def _write_rendement_row(
+    ws,
+    row: int,
+    establishment,
+    values: dict[str, Any],
+    offset: int = 0,
+    establishment_column: str = "B",
+    number_column: str | None = None,
+    number: int | None = None,
+) -> None:
     _set(ws, row, "A", establishment.status)
-    _set(ws, row, "B", _safe_text(establishment.name))
+    _set(ws, row, establishment_column, _safe_text(establishment.name))
+    if number_column:
+        _set(ws, row, number_column, number)
     for field, column in RAW_COLUMNS.items():
-        _set(ws, row, column, _number(values.get(field)))
-    _write_rendement_formulas(ws, row)
+        _set(ws, row, _shift_column(column, offset), _number(values.get(field)))
+    _write_rendement_formulas(ws, row, offset)
     for column in ["AD", "AE", "AF", "AG", "AH", "AI"]:
-        _set(ws, row, column, None)
+        _set(ws, row, _shift_column(column, offset), None)
 
 
-def _write_rendement_subtotal(ws, row: int, label: str, start: int, end: int) -> None:
+def _write_rendement_subtotal(ws, row: int, label: str, start: int, end: int, offset: int = 0, establishment_column: str = "B") -> None:
     _set(ws, row, "A", label)
-    _set(ws, row, "B", f"=COUNTA(B{start}:B{end})")
+    _set(ws, row, establishment_column, f"=COUNTA({establishment_column}{start}:{establishment_column}{end})")
     for column in RAW_TOTAL_COLUMNS:
-        _set(ws, row, column, f'=IF(COUNT({column}{start}:{column}{end})=0,"",SUM({column}{start}:{column}{end}))')
-    _write_rendement_formulas(ws, row)
+        shifted = _shift_column(column, offset)
+        _set(ws, row, shifted, f'=IF(COUNT({shifted}{start}:{shifted}{end})=0,"",SUM({shifted}{start}:{shifted}{end}))')
+    _write_rendement_formulas(ws, row, offset)
     for column in ["AD", "AE", "AF", "AG", "AH", "AI"]:
-        _set(ws, row, column, None)
+        _set(ws, row, _shift_column(column, offset), None)
 
 
-def _write_rendement_total(ws, row: int, public_row: int, private_row: int) -> None:
+def _write_rendement_total(ws, row: int, public_row: int, private_row: int, offset: int = 0) -> None:
     _set(ws, row, "A", f"Total DRENA {ws.title and 'YAMOUSSOUKRO'}")
     for column in RAW_TOTAL_COLUMNS:
+        shifted = _shift_column(column, offset)
         _set(
             ws,
             row,
-            column,
-            f'=IF(COUNT({column}{public_row},{column}{private_row})=0,"",SUM({column}{public_row},{column}{private_row}))',
+            shifted,
+            f'=IF(COUNT({shifted}{public_row},{shifted}{private_row})=0,"",SUM({shifted}{public_row},{shifted}{private_row}))',
         )
-    _write_rendement_formulas(ws, row)
+    _write_rendement_formulas(ws, row, offset)
     for column in ["AD", "AE", "AF", "AG", "AH", "AI"]:
-        _set(ws, row, column, None)
+        _set(ws, row, _shift_column(column, offset), None)
 
 
 def _find_row(ws, needle: str) -> int | None:
@@ -131,6 +155,36 @@ def _levels_for_sheet(sheet_key: str) -> list[str]:
     return [sheet_key]
 
 
+def _establishment_column(ws, sheet_key: str) -> str:
+    for row in range(1, min(ws.max_row, 10) + 1):
+        for column in range(1, ws.max_column + 1):
+            if normalize_text(ws.cell(row, column).value) == "etablissement":
+                return get_column_letter(column)
+    return "C" if sheet_key == "ALL" else "B"
+
+
+def _first_data_row(ws, start: int, end: int, establishment_column: str, fallback: int) -> int:
+    for row in range(start, end + 1):
+        value = ws[f"{establishment_column}{row}"].value
+        if value is not None and str(value).strip() and not str(value).startswith("="):
+            return row
+    return fallback
+
+
+def _status_row(ws, start: int, end: int, fallback: int) -> int:
+    ranges = [
+        cell_range
+        for cell_range in ws.merged_cells.ranges
+        if cell_range.min_col == 1
+        and cell_range.max_col == 1
+        and cell_range.min_row >= start
+        and cell_range.max_row <= end
+    ]
+    if ranges:
+        return min(ranges, key=lambda cell_range: cell_range.min_row).min_row
+    return fallback
+
+
 def _populate_rendement_sheet(ws, establishments: list[EstablishmentData], sheet_key: str) -> None:
     public_subtotal = _find_row(ws, "sous total public")
     private_subtotal = _find_row(ws, "sous total prive")
@@ -139,6 +193,14 @@ def _populate_rendement_sheet(ws, establishments: list[EstablishmentData], sheet
         return
     public_start, public_end = 7, public_subtotal - 1
     private_start, private_end = public_subtotal + 1, private_subtotal - 1
+    establishment_column = _establishment_column(ws, sheet_key)
+    establishment_index = column_index_from_string(establishment_column)
+    offset = max(0, establishment_index - 2)
+    number_column = get_column_letter(establishment_index - 1) if offset else None
+    public_data_start = _first_data_row(ws, public_start, public_end, establishment_column, public_start)
+    private_data_start = _first_data_row(ws, private_start, private_end, establishment_column, private_start)
+    public_status_row = _status_row(ws, public_start, public_end, public_start)
+    private_status_row = _status_row(ws, private_start, private_end, private_start)
     for row in list(range(public_start, public_end + 1)) + list(range(private_start, private_end + 1)):
         _clear_row(ws, row)
 
@@ -156,18 +218,36 @@ def _populate_rendement_sheet(ws, establishments: list[EstablishmentData], sheet
     private_rows = [item for item in rows if normalize_status(item[0].status) == "PRIVÉ"]
     public_rows.sort(key=lambda item: item[0].name)
     private_rows.sort(key=lambda item: item[0].name)
-    if len(public_rows) > public_end - public_start + 1 or len(private_rows) > private_end - private_start + 1:
+    if len(public_rows) > public_end - public_data_start + 1 or len(private_rows) > private_end - private_data_start + 1:
         raise ValueError(f"Le modèle ne contient pas assez de lignes pour {ws.title}")
 
-    for row, (establishment, values) in zip(range(public_start, public_end + 1), public_rows):
-        _write_rendement_row(ws, row, establishment, values)
-    for row, (establishment, values) in zip(range(private_start, private_end + 1), private_rows):
-        _write_rendement_row(ws, row, establishment, values)
-    _set(ws, public_start, "A", "PUBLIC")
-    _set(ws, private_start, "A", "PRIVÉ")
-    _write_rendement_subtotal(ws, public_subtotal, "Sous-total PUBLIC", public_start, public_end)
-    _write_rendement_subtotal(ws, private_subtotal, "Sous-total PRIVE", private_start, private_end)
-    _write_rendement_total(ws, total_row, public_subtotal, private_subtotal)
+    for index, (establishment, values) in enumerate(public_rows, start=1):
+        _write_rendement_row(
+            ws,
+            public_data_start + index - 1,
+            establishment,
+            values,
+            offset,
+            establishment_column,
+            number_column,
+            index,
+        )
+    for index, (establishment, values) in enumerate(private_rows, start=1):
+        _write_rendement_row(
+            ws,
+            private_data_start + index - 1,
+            establishment,
+            values,
+            offset,
+            establishment_column,
+            number_column,
+            index,
+        )
+    _set(ws, public_status_row, "A", "PUBLIC")
+    _set(ws, private_status_row, "A", "PRIVÉ")
+    _write_rendement_subtotal(ws, public_subtotal, "Sous-total PUBLIC", public_start, public_end, offset, establishment_column)
+    _write_rendement_subtotal(ws, private_subtotal, "Sous-total PRIVE", private_start, private_end, offset, establishment_column)
+    _write_rendement_total(ws, total_row, public_subtotal, private_subtotal, offset)
 
 
 def _discipline_header(ws, header_row: int, genre_col: int) -> dict[str, dict[str, int]]:
@@ -416,6 +496,7 @@ def generate_workbook(
                 if not isinstance(cell.value, str):
                     continue
                 value = cell.value.replace("Précisez l’année scolaire", school_year).replace("Précisez l'année scolaire", school_year)
+                value = re.sub(r"20\d{2}\s*[-–/]\s*20\d{2}", school_year, value)
                 value = re.sub(r"\b1er\s+TRIMESTRE\b", f"{_ordinal(trimestre)} TRIMESTRE", value, flags=re.IGNORECASE)
                 value = re.sub(r"\b[234]\s*(?:er|ème|e)?\s+TRIMESTRE\b", f"{_ordinal(trimestre)} TRIMESTRE", value, flags=re.IGNORECASE)
                 cell.value = value

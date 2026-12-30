@@ -51,7 +51,20 @@ def test_real_files_analysis_and_generation(tmp_path: Path):
     names = [sheet.cell(row, 2).value for row in range(53, 139)]
     assert "COLLEGE PRIVE L'ETERNEL DE LOLOBO" in names
     assert "COLLEGE PRIVE LA PEPINIERE DES CADRES D'AFRIQUE" in names
-    assert sheet["C53"].value == 90
-    assert sheet["C54"].value == 12
-    assert str(sheet["E53"].value).startswith("=IF(COUNT")
+    assert sheet["B53"].value is None
+    assert sheet["A53"].value == "PRIVÉ"
+    assert sheet["B54"].value == "COLLEGE PRIVE L'ETERNEL DE LOLOBO"
+    assert sheet["C54"].value == 90
+    assert sheet["C55"].value == 12
+    assert str(sheet["E54"].value).startswith("=IF(COUNT")
+
+    global_sheet = generated["CIO Rendement gl ts nivx confo"]
+    assert global_sheet["C53"].value is None
+    assert global_sheet["A54"].value == "PRIVÉ"
+    assert global_sheet["C54"].value == "COLLEGE PRIVE L'ETERNEL DE LOLOBO"
+    assert global_sheet["D54"].value == 336
+    assert global_sheet["B54"].value == 1
+    assert global_sheet["B55"].value == 2
+    assert str(global_sheet["F54"].value).startswith("=IF(COUNT(D54:E54)")
+    assert "2026-2027" in global_sheet["A1"].value
     generated.close()

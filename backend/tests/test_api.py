@@ -70,5 +70,33 @@ def test_forced_year_keeps_all_establishments(tmp_path: Path):
         assert response.json()["summary"]["excluded_establishments"] == []
         assert response.json()["summary"]["establishments"] == 2
         assert response.json()["summary"]["year_forced"] is True
+
+        preview_response = client.post(
+            "/api/fusion/generate",
+            json={
+                "file_ids": file_ids,
+                "template_file_id": template_id,
+                "target_year": "2026-2027",
+                "trimestre": 1,
+                "resolutions": resolutions,
+                "preview": True,
+            },
+        )
+        assert preview_response.status_code == 200, preview_response.text
+        preview = preview_response.json()
+        assert preview["status"] == "preview"
+        assert preview["filename"].startswith("APERCU_")
+        history = client.get("/api/fusion/history").json()
+        assert all(item["id"] != preview["id"] for item in history)
+        snapshot_response = client.get(
+            f"/api/fusion/{preview['id']}/snapshot",
+            params={"sheet": "CIO Rendement niveau 6ème"},
+        )
+        assert snapshot_response.status_code == 200, snapshot_response.text
+        snapshot = snapshot_response.json()
+        assert snapshot["sheetOrder"] == ["sheet_0"]
+        assert snapshot["styles"]
+        assert snapshot["sheets"]["sheet_0"]["cellData"]
+        assert snapshot["sheets"]["sheet_0"]["mergeData"]
     finally:
         app.dependency_overrides.clear()
