@@ -116,7 +116,7 @@ def correct_file_status(
 
 @router.post("/analyze")
 def analyze_files(payload: FileIdsRequest, storage: Storage = Depends(get_storage)):
-    establishments = load_establishments(storage, payload.file_ids)
+    establishments = load_establishments(storage, payload.file_ids, refresh=True)
     return [
         {
             "file_id": item.file_id,

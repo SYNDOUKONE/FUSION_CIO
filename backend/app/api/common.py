@@ -7,13 +7,13 @@ from ..services.excel_reader import ExcelReader
 from ..services.storage import Storage
 
 
-def load_establishments(storage: Storage, file_ids: list[str]) -> list[EstablishmentData]:
+def load_establishments(storage: Storage, file_ids: list[str], refresh: bool = False) -> list[EstablishmentData]:
     establishments = []
     for file_id in file_ids:
         file = storage.get_file(file_id)
         if not file or file["role"] != "source":
             raise HTTPException(status_code=404, detail=f"Fichier source introuvable : {file_id}")
-        if file.get("analysis"):
+        if file.get("analysis") and not refresh:
             analysis = file["analysis"]
             establishments.append(EstablishmentData.from_dict(analysis["establishment"]))
             continue
