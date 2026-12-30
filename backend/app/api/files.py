@@ -12,9 +12,10 @@ from ..models import AnalysisResult, EstablishmentData
 from ..services.excel_reader import ExcelReader
 from ..services.file_corrector import VALID_STATUSES, correct_metadata_in_copy, correct_status_in_copy
 from ..services.storage import Storage
+from ..services.workbook_detector import is_cio_reference_workbook
 from ..utils.constants import ALLOWED_EXTENSIONS, MAX_FILE_SIZE
 from ..utils.normalization import normalize_status, normalize_text
-from .common import load_establishments
+from .common import load_establishments, reclassify_reference_file
 from .schemas import AnalyzeRequest, FileIdsRequest, StatusCorrectionRequest
 
 router = APIRouter(prefix="/api/files", tags=["files"])
@@ -81,14 +82,20 @@ async def upload_files(
         safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", filename)
         path = storage.upload_dir / f"{uuid4().hex}_{safe_name}"
         path.write_bytes(content)
-        metadata = storage.add_file(filename, role, len(content), digest, path)
+        file_role = "template" if role == "source" and is_cio_reference_workbook(path) else role
+        metadata = storage.add_file(filename, file_role, len(content), digest, path)
         uploaded.append(metadata)
     return uploaded
 
 
 @router.get("")
 def list_files(role: str | None = None, storage: Storage = Depends(get_storage)):
-    return storage.list_files(role)
+    result = []
+    for file in storage.list_files(role):
+        if reclassify_reference_file(storage, file) and role == "source":
+            continue
+        result.append(file)
+    return result
 
 
 @router.get("/file/{file_id}")
@@ -185,6 +192,8 @@ def analyze_files(payload: AnalyzeRequest, storage: Storage = Depends(get_storag
 def list_analysis(storage: Storage = Depends(get_storage)):
     result = []
     for file in storage.list_files("source"):
+        if reclassify_reference_file(storage, file):
+            continue
         if file.get("analysis"):
             result.append(file["analysis"])
     return result

@@ -20,10 +20,18 @@ export default function ImportPage({
   async function sourceUploaded(uploaded: FileMetadata[]) {
     onFilesChanged();
     if (!uploaded.length) return;
+    const sourceFiles = uploaded.filter((file) => file.role === "source");
+    const referenceFiles = uploaded.filter((file) => file.role === "template");
+    if (!sourceFiles.length) {
+      setMessage("Classeur de fusion reconnu et placé dans Classeur de référence.");
+      onAnalyzed();
+      return;
+    }
     setMessage("Analyse automatique des structures et des données…");
     try {
-      await api.analyze(uploaded.map((file) => file.id));
-      setMessage(`${uploaded.length} fichier(s) analysé(s) avec succès.`);
+      await api.analyze(sourceFiles.map((file) => file.id));
+      const referenceMessage = referenceFiles.length ? " Le classeur FUSION a été classé comme référence." : "";
+      setMessage(`${sourceFiles.length} fichier(s) analysé(s) avec succès.${referenceMessage}`);
       onAnalyzed();
     } catch (exception) {
       setMessage(exception instanceof Error ? exception.message : "Échec de l’analyse.");

@@ -175,3 +175,34 @@ def test_analyze_applies_selected_status_and_name(tmp_path: Path):
         assert storage.get_file(file_id)["path"] != str(stored_path)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_fusion_reference_is_reclassified_instead_of_analyzed(tmp_path: Path):
+    root = Path(os.environ["CIO_TEST_FILES_DIR"])
+    template = next(root.rglob("TRIMESTRE*.xlsx"))
+    storage = Storage(tmp_path / "data")
+    app.dependency_overrides[get_storage] = lambda: storage
+    client = TestClient(app)
+    try:
+        with template.open("rb") as handle:
+            response = client.post(
+                "/api/files/upload",
+                files=[("files", (template.name, handle, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))],
+                data={"role": "source"},
+            )
+        assert response.status_code == 200, response.text
+        file_id = response.json()[0]["id"]
+        assert response.json()[0]["role"] == "template"
+
+        storage.update_file(file_id, role="source")
+        response = client.post("/api/files/analyze", json={"file_ids": [file_id]})
+        assert response.status_code == 200, response.text
+        assert response.json() == []
+        assert storage.get_file(file_id)["role"] == "template"
+
+        listed = client.get("/api/files").json()
+        listed_file = next(item for item in listed if item["id"] == file_id)
+        assert listed_file["role"] == "template"
+        assert listed_file["analysis"] is None
+    finally:
+        app.dependency_overrides.clear()
